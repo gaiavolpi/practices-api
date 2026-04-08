@@ -6,6 +6,7 @@ from pymongo import AsyncMongoClient
 from fastapi.middleware.cors import CORSMiddleware
 from typing import Optional
 from dotenv import load_dotenv
+import re 
 
 load_dotenv()  # loads the .env file when running locally
 
@@ -24,6 +25,18 @@ client = AsyncMongoClient(os.environ["MONGODB_URL"],server_api=pymongo.server_ap
 db = client.get_database("UPM")
 collection = db.get_collection("Practices")
 
+def parse_years(duration: str):
+    """Extracts start and end year from strings like '01/09/2021 to 31/08/2026'"""
+    if not duration:
+        return None, None
+    # Find all 4-digit years in the string
+    years = re.findall(r'\b(20\d{2})\b', duration)
+    if len(years) >= 2:
+        return int(years[0]), int(years[1])
+    elif len(years) == 1:
+        return int(years[0]), int(years[0])
+    return None, None
+
 # ENDPOINT 1: List of all practices (with optional filters)
 @app.get("/practices")
 async def get_practices(
@@ -41,6 +54,10 @@ async def get_practices(
     practices = []
     async for doc in cursor:
         doc["_id"] = str(doc["_id"])  # Convert ObjectId to string for JSON serialization
+        start_year, end_year = parse_years(doc.get("Project Duration", ""))
+        doc["start_year"] = start_year
+        doc["end_year"] = end_year
+
         practices.append(doc)
 
     return practices
